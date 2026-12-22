@@ -9,10 +9,11 @@
  */
 window.OmniOpticalAudio = (() => {
   let ctx = null;
-  let enabled = false;
+  let enabled = true;
   let ambientNodes = null;
   let shimmerTimer = null;
   let noiseBuf = null;
+  let unlockBound = false;
 
   const SCALE = [220.0, 261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33];
 
@@ -123,6 +124,50 @@ window.OmniOpticalAudio = (() => {
     } else {
       stopAmbientBed();
     }
+  }
+
+  /**
+   * Default-on initializer that respects browser autoplay policies:
+   * tries to start immediately, and if suspended by the browser, smoothly unlocks
+   * on the user's very first pointerdown or keydown anywhere outside the mute toggle.
+   */
+  function initDefaultOn() {
+    enabled = true;
+    try {
+      const ac = ensureContext();
+      if (ac.state === "running") {
+        startAmbientBed();
+        return;
+      }
+    } catch {}
+
+    if (unlockBound) return;
+    unlockBound = true;
+
+    const unlock = (e) => {
+      if (!enabled) {
+        cleanup();
+        return;
+      }
+      if (e.target && e.target.closest && e.target.closest("#btn-audio")) {
+        cleanup();
+        return;
+      }
+      const ac = ensureContext();
+      ac.resume().then(() => {
+        if (enabled) startAmbientBed();
+      }).catch(() => {});
+      cleanup();
+    };
+
+    const cleanup = () => {
+      window.removeEventListener("pointerdown", unlock, true);
+      window.removeEventListener("keydown", unlock, true);
+      unlockBound = false;
+    };
+
+    window.addEventListener("pointerdown", unlock, true);
+    window.addEventListener("keydown", unlock, true);
   }
 
   function isEnabled() {
@@ -278,6 +323,7 @@ window.OmniOpticalAudio = (() => {
   }
 
   return {
+    initDefaultOn,
     setEnabled,
     isEnabled,
     playSpecimenChord,

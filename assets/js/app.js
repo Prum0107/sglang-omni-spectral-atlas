@@ -689,7 +689,10 @@
     }
   });
 
-  // Initial render
+  // Initial render + default-on optical ambient & foley audio
+  AUDIO.initDefaultOn();
+  $("btn-audio").classList.toggle("active", AUDIO.isEnabled());
+  $("btn-audio").setAttribute("aria-pressed", String(AUDIO.isEnabled()));
   applyI18n();
   bench.setSelected(state.selectedLogin, startedFromDeepLink);
 })();
