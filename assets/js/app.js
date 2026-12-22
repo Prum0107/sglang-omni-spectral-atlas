@@ -12,7 +12,7 @@
     selectedLogin: ATLAS.people[0].login,
     isolatedBand: null,
     flipped: false,
-    cardOpen: true,
+    cardOpen: window.innerWidth > 900,
     modalTier: "ALL",
     modalBand: "ALL",
     modalQuery: "",
@@ -70,16 +70,34 @@
     bench.setCardOpen(state.cardOpen);
   }
 
+  function syncTopbarHeight() {
+    const tb = document.querySelector(".topbar");
+    if (tb) {
+      document.documentElement.style.setProperty("--topbar-h", `${Math.ceil(tb.getBoundingClientRect().height)}px`);
+    }
+  }
+  window.addEventListener("resize", () => {
+    syncTopbarHeight();
+    const t = I18N[state.lang];
+    const hintEl = document.querySelector(".hud-hint");
+    if (hintEl) hintEl.textContent = window.innerWidth <= 900 ? t.hudHintMobile : t.hudHint;
+  });
+
   function applyI18n() {
     const t = I18N[state.lang];
     document.documentElement.lang = state.lang === "zh" ? "zh-CN" : "en";
     document.querySelectorAll("[data-i18n]").forEach((el) => {
       const key = el.getAttribute("data-i18n");
-      if (typeof t[key] === "string") el.textContent = t[key];
+      if (key === "hudHint") {
+        el.textContent = window.innerWidth <= 900 ? t.hudHintMobile : t.hudHint;
+      } else if (typeof t[key] === "string") {
+        el.textContent = t[key];
+      }
     });
     $("search-input").placeholder = t.searchPlaceholder;
     $("btn-lang").textContent = state.lang === "en" ? "中" : "EN";
     $("btn-disperse").textContent = bench.replay.active ? t.btnDisperseStop : t.btnDisperse;
+    syncTopbarHeight();
     renderBandDock();
     renderSpecimenCard();
     if (!$("index-modal").classList.contains("hidden")) {
@@ -437,12 +455,14 @@
     $("replay-milestone").textContent = recent ? `${recent.tag} · ${state.lang === "zh" ? recent.zh : recent.en}` : "";
   }
 
+  // When starting DISPERSE replay on mobile, auto-collapse specimen card so full 3D wavefront is visible!
   $("btn-disperse").addEventListener("click", () => {
     if (bench.replay.active) {
       AUDIO.playDisperse(false);
       bench.stopReplay();
     } else {
       AUDIO.playDisperse(true);
+      if (window.innerWidth <= 900 && state.cardOpen) setCardOpen(false);
       document.querySelectorAll(".proj-btn[data-proj]").forEach((b) => b.classList.toggle("active", b.dataset.proj === "timeline"));
       bench.startReplay();
     }
@@ -690,9 +710,13 @@
   });
 
   // Initial render + default-on optical ambient & foley audio
+  // On mobile portrait without ?u= deep link, start with Specimen Card collapsed so 3D prism shines full-screen!
+  const initialCardOpen = window.innerWidth > 900 || startedFromDeepLink;
+  setCardOpen(initialCardOpen);
   AUDIO.initDefaultOn();
   $("btn-audio").classList.toggle("active", AUDIO.isEnabled());
   $("btn-audio").setAttribute("aria-pressed", String(AUDIO.isEnabled()));
   applyI18n();
   bench.setSelected(state.selectedLogin, startedFromDeepLink);
+  if (!startedFromDeepLink) bench.flyToOverview(true);
 })();

@@ -46,6 +46,8 @@ window.OmniSpectralBench3D = class OmniSpectralBench3D {
     this.userDragging = false;
     this.dragMoved = false;
     this.lastPointer = { x: 0, y: 0 };
+    this.activePointers = new Map();
+    this.pinchDist = 0;
     this.autoSway = true;
 
     this.raycaster = new THREE.Raycaster();
@@ -1265,18 +1267,31 @@ window.OmniSpectralBench3D = class OmniSpectralBench3D {
     }
   }
 
+  _isMobile() {
+    return this.width <= 900;
+  }
+
+  _aspectZoomFactor() {
+    const aspect = this.width / Math.max(1, this.height);
+    if (aspect >= 1.15) return 1.0;
+    // Scale camera radius smoothly for vertical phones so horizontal span fits cleanly inside viewport
+    return Math.min(2.1, Math.max(1.0, 1.15 / Math.max(0.44, aspect)));
+  }
+
   setFormation(mode) {
     this.formation = mode;
     this._refreshLabelTexts();
+    const zoomK = this._aspectZoomFactor();
+    const mobile = this._isMobile();
     if (mode === "ring") {
       this.prismTargetPos.set(0, 0.4, 0);
       this.camTarget = {
         yaw: 0.34,
-        pitch: 0.94,
-        radius: 66,
-        tx: this.cardOpen ? 6.5 : 0,
+        pitch: mobile ? 1.04 : 0.94,
+        radius: Math.min(118, 64 * zoomK * (mobile ? 0.88 : 1.0)),
+        tx: !mobile && this.cardOpen ? 6.5 : 0,
         ty: 0.0,
-        tz: 0.8,
+        tz: mobile ? 0 : 0.8,
       };
     } else {
       this.prismTargetPos.set(-18.5, 0.2, 0);
@@ -1317,12 +1332,27 @@ window.OmniSpectralBench3D = class OmniSpectralBench3D {
   }
 
   flyToOverview(instant = false) {
+    const zoomK = this._aspectZoomFactor();
+    const mobile = this._isMobile();
     if (this.formation === "ring") {
-      this.camTarget = { yaw: 0.34, pitch: 0.94, radius: 64, tx: this.cardOpen ? 6.5 : 0, ty: 0.0, tz: 0.8 };
+      this.camTarget = {
+        yaw: 0.34,
+        pitch: mobile ? 1.04 : 0.94,
+        radius: Math.min(118, 64 * zoomK * (mobile ? 0.88 : 1.0)),
+        tx: !mobile && this.cardOpen ? 6.5 : 0,
+        ty: 0.0,
+        tz: mobile ? 0 : 0.8,
+      };
     } else {
-      // Closer cinematic framing filling the left optical chamber while keeping ALL 8 labels unobstructed!
-      const shiftX = this.cardOpen ? 6.2 : -0.8;
-      this.camTarget = { yaw: -0.22, pitch: 0.54, radius: 57, tx: shiftX, ty: 0.0, tz: 0.2 };
+      const shiftX = mobile ? -4.8 : this.cardOpen ? 6.2 : -0.8;
+      this.camTarget = {
+        yaw: mobile ? -0.1 : -0.22,
+        pitch: mobile ? 0.72 : 0.54,
+        radius: Math.min(138, 61 * zoomK),
+        tx: shiftX,
+        ty: 0.0,
+        tz: 0.2,
+      };
     }
     this.autoSway = true;
     if (instant) Object.assign(this.camState, this.camTarget);
@@ -1331,13 +1361,15 @@ window.OmniSpectralBench3D = class OmniSpectralBench3D {
   flyToBand(bandIdx) {
     const pose = this._bandPose(bandIdx, this.formation);
     const mid = this._pointOnRay(pose, 0.5);
+    const mobile = this._isMobile();
+    const zoomK = mobile ? Math.min(1.55, this._aspectZoomFactor() * 0.78) : 1.0;
     if (this.formation === "ring") {
       const angle = (bandIdx / this.atlas.bands.length) * Math.PI * 2 - Math.PI / 2;
       this.camTarget = {
         yaw: -angle + Math.PI / 2 + 0.32,
-        pitch: 0.46,
-        radius: 28,
-        tx: mid.x + (this.cardOpen ? 3.2 : 0),
+        pitch: 0.48,
+        radius: 28 * zoomK,
+        tx: mid.x + (!mobile && this.cardOpen ? 3.2 : 0),
         ty: mid.y + 0.6,
         tz: mid.z,
       };
@@ -1345,9 +1377,9 @@ window.OmniSpectralBench3D = class OmniSpectralBench3D {
       const sideSign = bandIdx < 4 ? -1 : 1;
       this.camTarget = {
         yaw: -0.58 + sideSign * 0.18,
-        pitch: 0.34,
-        radius: 29,
-        tx: mid.x + (this.cardOpen ? 3.6 : 0),
+        pitch: 0.38,
+        radius: 29 * zoomK,
+        tx: mid.x + (!mobile && this.cardOpen ? 3.6 : 0),
         ty: mid.y + 0.8,
         tz: mid.z,
       };
@@ -1357,6 +1389,7 @@ window.OmniSpectralBench3D = class OmniSpectralBench3D {
 
   flyToSpire(spire) {
     const pose = this._bandPose(spire.person.primaryBand, this.formation);
+    const mobile = this._isMobile();
     const tUnit =
       this.formation === "ring"
         ? spire.tRing
@@ -1367,9 +1400,9 @@ window.OmniSpectralBench3D = class OmniSpectralBench3D {
 
     this.camTarget = {
       yaw: this.formation === "ring" ? pose.yaw + 0.5 : -0.44 + (spire.person.primaryBand - 3.5) * 0.06,
-      pitch: 0.36,
-      radius: 24,
-      tx: pos.x + (this.cardOpen ? 3.2 : 0),
+      pitch: 0.38,
+      radius: mobile ? 34 : 24,
+      tx: pos.x + (!mobile && this.cardOpen ? 3.2 : 0),
       ty: pos.y + Math.min(1.8, spire.fullHeight * 0.45),
       tz: pos.z,
     };
@@ -1387,7 +1420,16 @@ window.OmniSpectralBench3D = class OmniSpectralBench3D {
     this.replay.playing = true;
     this.replay.day = 0;
     this.replay.lastTs = performance.now();
-    this.camTarget = { yaw: -0.36, pitch: 0.5, radius: 62, tx: this.cardOpen ? 4.5 : -0.4, ty: 0.1, tz: 0 };
+    const mobile = this._isMobile();
+    const zoomK = this._aspectZoomFactor();
+    this.camTarget = {
+      yaw: mobile ? -0.2 : -0.36,
+      pitch: mobile ? 0.66 : 0.5,
+      radius: Math.min(124, 60 * zoomK),
+      tx: mobile ? -1.5 : this.cardOpen ? 4.5 : -0.4,
+      ty: 0.1,
+      tz: 0,
+    };
     this.autoSway = false;
     this.cb.onReplayUpdate(this.replay);
   }
@@ -1434,13 +1476,21 @@ window.OmniSpectralBench3D = class OmniSpectralBench3D {
     const dom = this.renderer.domElement;
 
     dom.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0) return;
-      this.userDragging = true;
-      this.dragMoved = false;
-      this.autoSway = false;
-      this.lastPointer = { x: e.clientX, y: e.clientY };
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       dom.setPointerCapture(e.pointerId);
-      dom.style.cursor = "grabbing";
+      this.autoSway = false;
+
+      if (this.activePointers.size === 1) {
+        this.userDragging = true;
+        this.dragMoved = false;
+        this.lastPointer = { x: e.clientX, y: e.clientY };
+        dom.style.cursor = "grabbing";
+      } else if (this.activePointers.size === 2) {
+        this.dragMoved = true;
+        const pts = [...this.activePointers.values()];
+        this.pinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      }
     });
 
     dom.addEventListener("pointermove", (e) => {
@@ -1449,32 +1499,66 @@ window.OmniSpectralBench3D = class OmniSpectralBench3D {
       this.ndc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       this.ndc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
 
-      if (this.userDragging) {
-        const dx = e.clientX - this.lastPointer.x;
-        const dy = e.clientY - this.lastPointer.y;
-        if (Math.hypot(dx, dy) > 3) this.dragMoved = true;
-        this.lastPointer = { x: e.clientX, y: e.clientY };
+      if (this.activePointers.has(e.pointerId)) {
+        this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
 
-        this.camTarget.yaw -= dx * 0.0065;
-        this.camTarget.pitch = Math.max(0.12, Math.min(1.4, this.camTarget.pitch + dy * 0.0055));
+      // Two-finger pinch-to-zoom on mobile touchscreens
+      if (this.activePointers.size === 2) {
+        const pts = [...this.activePointers.values()];
+        const nextDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        if (this.pinchDist > 0) {
+          const delta = this.pinchDist - nextDist;
+          this.camTarget.radius = Math.max(16, Math.min(132, this.camTarget.radius + delta * 0.16));
+        }
+        this.pinchDist = nextDist;
         this._hideTooltip();
         return;
       }
 
-      this._pickHoveredSpire();
-    });
+      if (this.userDragging && this.activePointers.size === 1) {
+        const dx = e.clientX - this.lastPointer.x;
+        const dy = e.clientY - this.lastPointer.y;
+        if (Math.hypot(dx, dy) > 4) this.dragMoved = true;
+        this.lastPointer = { x: e.clientX, y: e.clientY };
 
-    dom.addEventListener("pointerup", () => {
-      if (!this.userDragging) return;
-      this.userDragging = false;
-      dom.style.cursor = this.hoveredLogin ? "pointer" : "grab";
-      if (!this.dragMoved) {
+        const rotSpeed = this._isMobile() ? 0.008 : 0.0065;
+        this.camTarget.yaw -= dx * rotSpeed;
+        this.camTarget.pitch = Math.max(0.12, Math.min(1.42, this.camTarget.pitch + dy * 0.006));
+        this._hideTooltip();
+        return;
+      }
+
+      if (e.pointerType === "mouse") {
         this._pickHoveredSpire();
-        if (this.hoveredLogin) {
-          this.cb.onSelectPerson(this.hoveredLogin);
-        }
       }
     });
+
+    const endPointer = (e) => {
+      const wasSingle = this.activePointers.size === 1;
+      this.activePointers.delete(e.pointerId);
+      if (this.activePointers.size < 2) this.pinchDist = 0;
+
+      if (this.activePointers.size === 0) {
+        const shouldPick = this.userDragging && wasSingle && !this.dragMoved;
+        this.userDragging = false;
+        dom.style.cursor = this.hoveredLogin ? "pointer" : "grab";
+        if (shouldPick) {
+          const rect = dom.getBoundingClientRect();
+          this.ndc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          this.ndc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+          this._pickHoveredSpire();
+          if (this.hoveredLogin) {
+            this.cb.onSelectPerson(this.hoveredLogin);
+          }
+        }
+      } else if (this.activePointers.size === 1) {
+        const remaining = [...this.activePointers.values()][0];
+        this.lastPointer = { x: remaining.x, y: remaining.y };
+      }
+    };
+    dom.addEventListener("pointerup", endPointer);
+    dom.addEventListener("pointercancel", endPointer);
 
     dom.addEventListener("pointerleave", () => {
       this.pointerPx.inside = false;
@@ -1488,7 +1572,7 @@ window.OmniSpectralBench3D = class OmniSpectralBench3D {
       (e) => {
         e.preventDefault();
         this.autoSway = false;
-        this.camTarget.radius = Math.max(14, Math.min(84, this.camTarget.radius + e.deltaY * 0.03));
+        this.camTarget.radius = Math.max(14, Math.min(132, this.camTarget.radius + e.deltaY * 0.03));
       },
       { passive: false }
     );
@@ -1743,7 +1827,10 @@ window.OmniSpectralBench3D = class OmniSpectralBench3D {
   }
 
   _updateProjectedOverlays() {
-    const safeRight = this.cardOpen && this.width > 980 ? this.width - 426 : this.width - 20;
+    const mobile = this._isMobile();
+    const safeRight = !mobile && this.cardOpen && this.width > 980 ? this.width - 426 : this.width - 12;
+    const safeTop = mobile ? 148 : 66;
+    const safeBottom = mobile ? this.height - 108 : this.height - 76;
     const placedBoxes = [];
     const overlaps = (x0, y0, x1, y1) =>
       placedBoxes.some((b) => !(x1 < b[0] || x0 > b[2] || y1 < b[1] || y0 > b[3]));
@@ -1753,12 +1840,12 @@ window.OmniSpectralBench3D = class OmniSpectralBench3D {
       const crown = selSpire.currPos.clone();
       crown.y += selSpire.currHeight + 0.58;
       const pt = this._projectToScreen(crown);
-      const halfW = (this.selectedPinEl.offsetWidth || 130) * 0.5;
-      if (pt && pt.x - halfW > 14 && pt.x + halfW < safeRight && pt.y > 68 && pt.y < this.height - 72) {
+      const halfW = (this.selectedPinEl.offsetWidth || 120) * 0.5;
+      if (pt && pt.x - halfW > 8 && pt.x + halfW < safeRight && pt.y > safeTop && pt.y < safeBottom) {
         this.selectedPinEl.textContent = `[${selSpire.person.symbol}] @${selSpire.person.login}`;
         this.selectedPinEl.style.opacity = "1";
         this.selectedPinEl.style.transform = `translate3d(${pt.x}px, ${pt.y}px, 0) translate(-50%, -100%)`;
-        placedBoxes.push([pt.x - halfW - 8, pt.y - 30, pt.x + halfW + 8, pt.y + 6]);
+        placedBoxes.push([pt.x - halfW - 6, pt.y - 28, pt.x + halfW + 6, pt.y + 4]);
       } else {
         this.selectedPinEl.style.opacity = "0";
       }
@@ -1766,48 +1853,53 @@ window.OmniSpectralBench3D = class OmniSpectralBench3D {
       this.selectedPinEl.style.opacity = "0";
     }
 
-    // 2. Project ALL 8 module band labels cleanly right past each ray's outer tip (left-aligned in FAN mode!)
+    // 2. Project ALL 8 module band labels cleanly (with anti-overlap guard on compact mobile screens)
     this.bandVisuals.forEach((bv, i) => {
       const el = this.bandLabelEls[i];
       const dir = bv.currEnd.clone().sub(bv.currOrigin).normalize();
-      const anchor = bv.currEnd.clone().addScaledVector(dir, this.formation === "ring" ? 1.6 : 0.7);
+      const anchor = bv.currEnd.clone().addScaledVector(dir, this.formation === "ring" ? 1.5 : 0.6);
       anchor.y += 0.15;
       const pt = this._projectToScreen(anchor);
-      const tagW = el.offsetWidth || 165;
+      const tagW = el.offsetWidth || 140;
       const isFan = this.formation !== "ring";
 
       const hiddenByIsolation = this.isolatedBand !== null && this.isolatedBand !== i;
-      if (!pt || hiddenByIsolation || pt.y < 64 || pt.y > this.height - 76) {
+      if (!pt || hiddenByIsolation || pt.y < safeTop || pt.y > safeBottom) {
         el.style.opacity = "0";
         el.style.pointerEvents = "none";
         return;
       }
 
-      // In PRISM FAN mode, left-align tag at ray tip and clamp cleanly inside safeRight so ALL 8 labels remain legible!
       let xDraw = pt.x;
       let txTransform = "translate(-50%, -50%)";
+      let bx0, bx1;
       if (isFan) {
-        xDraw = Math.min(pt.x + 4, safeRight - tagW - 8);
+        xDraw = Math.max(8, Math.min(pt.x + 4, safeRight - tagW - 6));
         txTransform = "translate(0%, -50%)";
+        bx0 = xDraw;
+        bx1 = xDraw + tagW;
       } else {
-        xDraw = Math.max(tagW * 0.5 + 10, Math.min(safeRight - tagW * 0.5 - 8, pt.x));
+        xDraw = Math.max(tagW * 0.5 + 8, Math.min(safeRight - tagW * 0.5 - 6, pt.x));
+        bx0 = xDraw - tagW * 0.5;
+        bx1 = xDraw + tagW * 0.5;
       }
 
-      if (xDraw < 10) {
+      if (mobile && overlaps(bx0 - 2, pt.y - 11, bx1 + 2, pt.y + 11)) {
         el.style.opacity = "0";
         el.style.pointerEvents = "none";
       } else {
         el.style.opacity = "0.96";
         el.style.pointerEvents = "auto";
         el.style.transform = `translate3d(${xDraw}px, ${pt.y}px, 0) ${txTransform}`;
+        if (mobile) placedBoxes.push([bx0 - 2, pt.y - 11, bx1 + 2, pt.y + 11]);
       }
     });
 
     // 3. Project incoming beam caption & radial axis start/end captions (FAN mode)
     if (this.formation !== "ring" && this.isolatedBand === null) {
       const beamPt = this._projectToScreen(new THREE.Vector3(this.prismPos.x - 5.5, this.prismPos.y + 1.15, 0));
-      const capHalfW = (this.beamCaptionEl.offsetWidth || 160) * 0.5;
-      if (beamPt && beamPt.x < safeRight - 100 && beamPt.y > 70 && beamPt.y < this.height - 90) {
+      const capHalfW = (this.beamCaptionEl.offsetWidth || 150) * 0.5;
+      if (beamPt && !mobile && beamPt.x < safeRight - 100 && beamPt.y > safeTop && beamPt.y < safeBottom) {
         const cx = Math.max(capHalfW + 18, beamPt.x);
         this.beamCaptionEl.style.opacity = "0.9";
         this.beamCaptionEl.style.transform = `translate3d(${cx}px, ${beamPt.y}px, 0) translate(-50%, -50%)`;
@@ -1815,25 +1907,30 @@ window.OmniSpectralBench3D = class OmniSpectralBench3D {
         this.beamCaptionEl.style.opacity = "0";
       }
 
-      // Axis ticks under the lowest (8th) spectral ray: Genesis/Start -> Today/End
       const botBv = this.bandVisuals[this.bandVisuals.length - 1];
       const botDir = botBv.currEnd.clone().sub(botBv.currOrigin).normalize();
-      const perpOut = new THREE.Vector3(-botDir.z, 0, botDir.x); // outward below band 7
-      const startPt3 = botBv.currOrigin.clone().addScaledVector(botDir, botBv.currLen * 0.2).addScaledVector(perpOut, 2.0);
-      const endPt3 = botBv.currOrigin.clone().addScaledVector(botDir, botBv.currLen * 0.93).addScaledVector(perpOut, 2.0);
+      const perpOut = new THREE.Vector3(-botDir.z, 0, botDir.x);
+      const tickOffset = mobile ? 3.8 : 2.0;
+      const startPt3 = botBv.currOrigin.clone().addScaledVector(botDir, botBv.currLen * 0.2).addScaledVector(perpOut, tickOffset);
+      const endPt3 = botBv.currOrigin.clone().addScaledVector(botDir, botBv.currLen * 0.93).addScaledVector(perpOut, tickOffset);
       const sPt = this._projectToScreen(startPt3);
       const ePt = this._projectToScreen(endPt3);
 
-      if (sPt && sPt.x > 20 && sPt.x < safeRight - 80 && sPt.y > 70 && sPt.y < this.height - 82) {
+      const sX = sPt ? Math.max(66, sPt.x) : 0;
+      const eX = ePt ? Math.min(safeRight - 58, ePt.x) : 0;
+      const sHits = sPt && mobile && overlaps(sX - 58, sPt.y - 12, sX + 58, sPt.y + 12);
+      const eHits = ePt && mobile && overlaps(eX - 52, ePt.y - 12, eX + 52, ePt.y + 12);
+
+      if (sPt && !sHits && sPt.x > 16 && sPt.x < safeRight - 60 && sPt.y > safeTop && sPt.y < safeBottom) {
         this.axisStartEl.style.opacity = "0.85";
-        this.axisStartEl.style.transform = `translate3d(${sPt.x}px, ${sPt.y}px, 0) translate(-50%, -50%)`;
+        this.axisStartEl.style.transform = `translate3d(${sX}px, ${sPt.y}px, 0) translate(-50%, -50%)`;
       } else {
         this.axisStartEl.style.opacity = "0";
       }
 
-      if (ePt && ePt.x > 20 && ePt.x < safeRight - 80 && ePt.y > 70 && ePt.y < this.height - 82) {
+      if (ePt && !eHits && ePt.x > 60 && ePt.x < safeRight - 20 && ePt.y > safeTop && ePt.y < safeBottom) {
         this.axisEndEl.style.opacity = "0.85";
-        this.axisEndEl.style.transform = `translate3d(${ePt.x}px, ${ePt.y}px, 0) translate(-50%, -50%)`;
+        this.axisEndEl.style.transform = `translate3d(${eX}px, ${ePt.y}px, 0) translate(-50%, -50%)`;
       } else {
         this.axisEndEl.style.opacity = "0";
       }

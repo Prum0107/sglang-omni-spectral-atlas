@@ -50,6 +50,7 @@ html, body {
   padding: 0;
   width: 100%;
   height: 100%;
+  height: 100dvh;
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-mono);
@@ -57,6 +58,7 @@ html, body {
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
+  overscroll-behavior: none;
   transition: background-color 0.25s ease, color 0.25s ease;
 }
 
@@ -81,12 +83,15 @@ button, input, select {
   z-index: 1;
   cursor: grab;
   user-select: none;
+  touch-action: none;
+  -webkit-user-select: none;
 }
 
 .stage-3d canvas {
   display: block;
   width: 100%;
   height: 100%;
+  touch-action: none;
 }
 
 .overlay-3d {
@@ -1458,40 +1463,228 @@ button, input, select {
   box-shadow: var(--shadow);
 }
 
-/* ── Responsive ──────────────────────────────────────────────────────────── */
+/* ── Responsive (Tablet & Mobile Portrait) ───────────────────────────────── */
 @media (max-width: 1320px) {
   .telemetry-strip {
     display: none;
   }
 }
 
-@media (max-width: 980px) {
-  .specimen-drawer {
-    width: min(386px, calc(100vw - 28px));
-    right: 14px;
-  }
-  .replay-bar {
-    width: calc(100vw - 28px);
-    left: 14px;
-    bottom: 92px;
-  }
-  .hud-hint {
-    display: none;
-  }
-}
-
-@media (max-width: 720px) {
+@media (max-width: 900px) {
   .topbar {
     height: auto;
     flex-wrap: wrap;
-    padding: 8px 12px;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px;
+    gap: 8px 10px;
+  }
+  .topbar-brand {
+    flex: 1 1 auto;
+    gap: 8px;
+  }
+  .brand-title {
+    font-size: 17px;
+  }
+  .brand-dot,
+  .brand-title [data-i18n="brandSub"] {
+    display: none;
+  }
+  .topbar-actions {
+    gap: 5px;
+  }
+  .topbar-actions .hairline-btn {
+    padding: 5px 8px;
+    font-size: 10px;
+    letter-spacing: 0.04em;
+  }
+  .topbar-actions .icon-btn {
+    width: 28px;
+    padding: 5px 0;
+    font-size: 12px;
+  }
+  .topbar-actions .icon-text-btn {
+    min-width: 28px;
+    padding: 5px 6px;
   }
   .search-wrap {
     order: 3;
     flex: 1 1 100%;
+    min-width: 0;
   }
+  .search-wrap input {
+    font-size: 13px;
+    padding: 5px 24px 5px 2px;
+  }
+  .search-kbd {
+    display: none;
+  }
+
+  /* Compact formation switcher always positioned cleanly below dynamic topbar height */
   .hud-topleft {
-    top: 102px;
+    top: calc(var(--topbar-h, 114px) + 10px);
     left: 12px;
+    right: 12px;
+    gap: 5px;
+  }
+  .proj-btn {
+    padding: 5px 9px;
+    font-size: 9.5px;
+  }
+  .hud-hint {
+    font-size: 9.5px;
+    padding: 3px 8px;
+    max-width: 100%;
+    white-space: normal;
+    line-height: 1.35;
+  }
+
+  /* Bottom single-row swipeable spectral band dock */
+  .bottom-dock-wrap {
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    padding: 0 10px;
+  }
+  .band-dock {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    width: 100%;
+    padding: 5px 6px;
+    gap: 4px;
+  }
+  .band-dock::-webkit-scrollbar {
+    display: none;
+  }
+  .band-chip {
+    padding: 5px 8px;
+    font-size: 10px;
+    flex-shrink: 0;
+  }
+
+  /* Floating reopen Specimen pill docked neatly above bottom band strip */
+  .show-card-pill {
+    top: auto;
+    right: 12px;
+    left: 12px;
+    bottom: calc(58px + env(safe-area-inset-bottom, 0px));
+    justify-content: space-between;
+    padding: 9px 14px;
+    font-size: 11px;
+  }
+
+  /* Mobile Specimen Card: sleek centered slide-up sheet */
+  .specimen-drawer {
+    top: auto;
+    left: 10px;
+    right: 10px;
+    bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    max-width: 420px;
+    margin: 0 auto;
+    max-height: calc(100dvh - 165px);
+    z-index: 38;
+  }
+  .specimen-drawer.collapsed {
+    transform: translateY(calc(100% + 90px));
+    opacity: 0;
+    pointer-events: none;
+  }
+  .specimen-card {
+    max-height: calc(100dvh - 168px);
+    padding: 14px 14px 12px;
+    gap: 9px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .card-kicker {
+    font-size: 15.5px;
+  }
+  .element-tile {
+    width: 66px;
+    min-height: 66px;
+  }
+  .tile-symbol {
+    font-size: 30px;
+  }
+  .personal-spectrum-wrap {
+    height: 42px;
+  }
+
+  /* Compact Replay Bar above bottom dock */
+  .replay-bar {
+    left: 10px;
+    right: 10px;
+    width: auto;
+    bottom: calc(58px + env(safe-area-inset-bottom, 0px));
+    flex-wrap: wrap;
+    gap: 7px 10px;
+    padding: 8px 10px;
+    z-index: 34;
+  }
+  .replay-readout {
+    flex: 1 1 auto;
+    font-size: 10.5px;
+  }
+  .replay-milestone {
+    display: none;
+  }
+  #replay-scrubber {
+    order: 4;
+    flex: 1 1 100%;
+  }
+
+  /* Compact 3D projected labels on small screens */
+  .band-3d-tag {
+    font-size: 9.5px;
+    padding: 2px 6px 2px 5px;
+    gap: 4px;
+  }
+  .selected-3d-pin {
+    font-size: 10px;
+    padding: 3px 7px;
+  }
+  .axis-3d-caption,
+  .axis-3d-tick {
+    font-size: 9px;
+  }
+
+  /* Periodic Index Modal on mobile */
+  .modal-backdrop {
+    padding: 10px;
+  }
+  .modal-panel {
+    max-height: 90dvh;
+    padding: 14px;
+    gap: 10px;
+  }
+  .modal-title {
+    font-size: 20px;
+  }
+  .modal-filter-right {
+    width: 100%;
+  }
+  .modal-filter-right select,
+  .modal-filter-right input {
+    flex: 1 1 50%;
+    min-width: 0;
+  }
+  .periodic-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .toast {
+    top: calc(var(--topbar-h, 114px) + 12px);
+    max-width: calc(100vw - 28px);
+    text-align: center;
+  }
+}
+
+@media (max-width: 420px) {
+  #btn-random {
+    display: none;
+  }
+  .topbar-actions .hairline-btn {
+    padding: 5px 6px;
+    font-size: 9.5px;
   }
 }
