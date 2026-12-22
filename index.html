@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SGLang-Omni · 3D Spectral Atlas (2026–2027)</title>
+  <meta name="description" content="Interactive 3D optical prism dispersion chamber and elemental spectrum specimen cards for SGLang-Omni contributors." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500;600&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/style.css" />
+</head>
+<body>
+  <!-- Full-bleed 3D WebGL Optical Prism Dispersion Chamber -->
+  <div id="stage-3d" class="stage-3d" aria-label="3D Optical Prism Dispersion Chamber"></div>
+  <div id="overlay-3d" class="overlay-3d"></div>
+  <div id="bench-tooltip" class="bench-tooltip hidden" aria-hidden="true"></div>
+
+  <!-- Floating Top Navigation Bar -->
+  <header class="topbar">
+    <div class="topbar-brand">
+      <button id="brand-reset" class="brand-btn" type="button" title="Reset 3D view">
+        <span class="prism-mark" aria-hidden="true"></span>
+        <span class="brand-title">SGLang-Omni <span class="brand-dot">·</span> <span data-i18n="brandSub">Spectral Atlas</span></span>
+      </button>
+      <div class="telemetry-strip" id="telemetry-strip">
+        <span class="tel-item"><strong id="tel-bands">8</strong> <span data-i18n="telModalities">BANDS</span></span>
+        <span class="tel-sep">·</span>
+        <span class="tel-item"><strong id="tel-contributors">—</strong> <span data-i18n="telElements">ELEMENTS</span></span>
+        <span class="tel-sep">·</span>
+        <span class="tel-item"><strong id="tel-commits">—</strong> <span data-i18n="telCommits">COMMITS</span></span>
+        <span class="tel-sep">·</span>
+        <span class="tel-item"><strong id="tel-stars">—</strong>★</span>
+      </div>
+    </div>
+
+    <div class="search-wrap">
+      <input
+        id="search-input"
+        type="text"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="Search @handle (e.g. Prum0107)"
+        aria-label="Search GitHub contributor"
+      />
+      <span class="search-kbd">/</span>
+      <div id="search-results" class="search-dropdown hidden" role="listbox"></div>
+    </div>
+
+    <nav class="topbar-actions" aria-label="Controls">
+      <button id="btn-index" class="hairline-btn" type="button" data-i18n="btnIndex">PERIODIC INDEX</button>
+      <button id="btn-disperse" class="hairline-btn" type="button" data-i18n="btnDisperse">DISPERSE</button>
+      <button id="btn-random" class="hairline-btn" type="button" data-i18n="btnRandom">RANDOM</button>
+      <button id="btn-lang" class="hairline-btn icon-text-btn" type="button" title="Switch language">中</button>
+      <button id="btn-audio" class="hairline-btn icon-btn" type="button" title="Toggle optical harmonics audio" aria-pressed="false">♪</button>
+      <button id="btn-theme" class="hairline-btn icon-btn" type="button" title="Switch Emission (Dark) / Absorption (Paper) mode" aria-label="Toggle theme">◐</button>
+    </nav>
+  </header>
+
+  <!-- Floating Upper-Left Optical Formation Controls & Hint -->
+  <div class="hud-topleft">
+    <div class="formation-switch" role="tablist" aria-label="3D Optical Formation">
+      <button class="proj-btn active" data-proj="timeline" type="button" data-i18n="projFan">PRISM FAN</button>
+      <button class="proj-btn" data-proj="intensity" type="button" data-i18n="projIntensity">INTENSITY</button>
+      <button class="proj-btn" data-proj="ring" type="button" data-i18n="projRing">3D RING</button>
+      <button id="btn-cam-reset" class="proj-btn cam-reset-btn" type="button" title="Reset 3D Camera">⌖</button>
+    </div>
+    <div class="hud-hint" data-i18n="hudHint">Drag to orbit 3D · Scroll to zoom · Click band or spire to fly in</div>
+  </div>
+
+  <!-- Floating Right: Collapsible Elemental Spectrum Specimen Card -->
+  <aside class="specimen-drawer" id="specimen-drawer" aria-label="Elemental Spectrum Specimen Card">
+    <div class="card-flip-scene" id="card-flip-scene">
+      <div class="card-flipper" id="card-flipper">
+        <!-- FRONT FACE -->
+        <article class="specimen-card specimen-front">
+          <div class="card-top-rule">
+            <span class="card-kicker" data-i18n="cardTitle">Elemental Specimen Card</span>
+            <div class="card-nav-mini">
+              <button id="btn-prev-el" class="mini-arrow" type="button" title="Previous element (←)">‹</button>
+              <button id="btn-next-el" class="mini-arrow" type="button" title="Next element (→)">›</button>
+              <button id="btn-hide-card" class="mini-arrow" type="button" title="Collapse card to inspect full 3D stage">✕</button>
+            </div>
+          </div>
+
+          <div class="card-index-row">
+            <span id="card-rank" class="mono-meta">No. 001 / 280</span>
+            <span id="card-class" class="mono-meta class-pill">CLASS O · INDEX 99.0</span>
+          </div>
+
+          <div class="element-hero">
+            <div class="element-tile" id="element-tile">
+              <span class="tile-num" id="tile-join">#001</span>
+              <span class="tile-symbol" id="tile-symbol">Zh</span>
+              <span class="tile-nm" id="tile-nm">589.6nm</span>
+            </div>
+            <div class="element-identity">
+              <div class="element-handle-row">
+                <a id="card-handle" class="element-handle" href="#" target="_blank" rel="noopener">@zhaochenyang20</a>
+              </div>
+              <div id="card-role" class="element-role">Omni Polymath</div>
+              <div id="card-span" class="element-span">2026.01 → 2026.12 · JOIN #1</div>
+              <div id="card-tagline" class="element-tagline"></div>
+            </div>
+          </div>
+
+          <!-- Personal Emission Spectrum Readout -->
+          <div class="spectrum-block">
+            <div class="block-label-row">
+              <span class="block-label" data-i18n="lblPersonalSpectrum">PERSONAL EMISSION SPECTRUM</span>
+              <span class="block-sub" id="spectrum-hover-info" data-i18n="lblSpectrumHover">Hover to inspect</span>
+            </div>
+            <div class="personal-spectrum-wrap">
+              <canvas id="personal-spectrum-canvas" width="640" height="84"></canvas>
+            </div>
+            <div class="nm-scale">
+              <span>656nm</span>
+              <span>589nm</span>
+              <span>546nm</span>
+              <span>486nm</span>
+              <span>410nm</span>
+            </div>
+          </div>
+
+          <!-- Weekly Temporal Activity Strip -->
+          <div class="weeks-block">
+            <div class="block-label-row">
+              <span class="block-label" data-i18n="lblWeeklyOrbit">WEEKLY EMISSION CADENCE (2026)</span>
+              <span class="block-sub" id="week-hover-info">—</span>
+            </div>
+            <div class="weeks-bars" id="weeks-bars"></div>
+          </div>
+
+          <!-- Scientific Dossier Table -->
+          <dl class="dossier-table">
+            <div class="dossier-row">
+              <dt data-i18n="dtFirstEmission">FIRST EMISSION</dt>
+              <dd id="dd-first">—</dd>
+            </div>
+            <div class="dossier-row">
+              <dt data-i18n="dtCommits">COMMITS</dt>
+              <dd id="dd-commits">—</dd>
+            </div>
+            <div class="dossier-row">
+              <dt data-i18n="dtFootprint">FILES &amp; CODE DELTA</dt>
+              <dd id="dd-footprint">—</dd>
+            </div>
+            <div class="dossier-row">
+              <dt data-i18n="dtPrimaryBands">PRIMARY BANDS</dt>
+              <dd id="dd-bands">—</dd>
+            </div>
+          </dl>
+
+          <div class="badge-row" id="card-badges"></div>
+
+          <div class="card-actions">
+            <button id="btn-export" class="primary-btn" type="button" data-i18n="btnExport">EXPORT SPECIMEN PNG</button>
+            <button id="btn-flip-back" class="hairline-btn" type="button" data-i18n="btnFormula">FORMULA ↻</button>
+            <button id="btn-copy-link" class="hairline-btn icon-only-btn" type="button" title="Copy direct link">⧉</button>
+          </div>
+        </article>
+
+        <!-- BACK FACE: OPTICAL FORMULA & TRANSPARENT DOSSIER -->
+        <article class="specimen-card specimen-back">
+          <div class="card-top-rule">
+            <span class="card-kicker" data-i18n="backTitle">Optical Calibration Dossier</span>
+            <span class="mono-meta" id="back-handle">@zhaochenyang20</span>
+          </div>
+
+          <div class="axes-list" id="axes-list"></div>
+
+          <p class="formula-note" id="formula-note"></p>
+
+          <div class="back-section">
+            <div class="block-label" data-i18n="lblTopDirs">PRIMARY CODE DIRECTORIES</div>
+            <div class="dir-chips" id="back-dirs"></div>
+          </div>
+
+          <div class="back-section" id="back-codeowners-section">
+            <div class="block-label" data-i18n="lblGovernance">GOVERNANCE &amp; CODEOWNERS</div>
+            <div class="governance-text" id="back-governance"></div>
+          </div>
+
+          <div class="back-section">
+            <div class="block-label" data-i18n="lblGenesisCommit">GENESIS EMISSION COMMIT</div>
+            <a id="back-genesis-link" class="genesis-box" href="#" target="_blank" rel="noopener">
+              <span class="genesis-meta" id="back-genesis-meta"></span>
+              <span class="genesis-msg" id="back-genesis-msg"></span>
+            </a>
+          </div>
+
+          <div class="snapshot-stamp" id="snapshot-stamp"></div>
+
+          <div class="card-actions">
+            <button id="btn-flip-front" class="primary-btn" type="button" data-i18n="btnReturnFront">RETURN TO SPECIMEN ↻</button>
+            <button id="btn-export-back" class="hairline-btn" type="button" data-i18n="btnExportShort">SAVE PNG</button>
+          </div>
+        </article>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Floating Pill to Re-open Collapsed Specimen Card -->
+  <button id="btn-show-card" class="show-card-pill hidden" type="button">
+    <span id="show-card-label">[Zh] @zhaochenyang20</span>
+    <span data-i18n="btnOpenCard">OPEN SPECIMEN ↗</span>
+  </button>
+
+  <!-- Floating Chronological 3D Replay Bar -->
+  <div id="replay-bar" class="replay-bar hidden">
+    <button id="replay-toggle" class="replay-ctrl-btn" type="button" title="Play / Pause">⏸</button>
+    <div class="replay-readout">
+      <span class="replay-date" id="replay-date">2026-01-06</span>
+      <span class="replay-sep">·</span>
+      <span id="replay-commits">0</span> <span data-i18n="replayCommits">commits</span>
+      <span class="replay-sep">·</span>
+      <span id="replay-elements">0</span> <span data-i18n="replayElements">elements</span>
+    </div>
+    <input id="replay-scrubber" type="range" min="0" max="349" value="0" aria-label="Timeline scrub" />
+    <span id="replay-milestone" class="replay-milestone"></span>
+    <button id="replay-close" class="replay-ctrl-btn" type="button" title="Exit replay">✕</button>
+  </div>
+
+  <!-- Bottom Floating Spectral Band Navigation Dock -->
+  <footer class="bottom-dock-wrap">
+    <div class="band-dock" id="band-dock" role="toolbar" aria-label="Spectral bands"></div>
+  </footer>
+
+  <!-- Periodic Index Modal -->
+  <div id="index-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div>
+          <h2 id="modal-title" class="modal-title" data-i18n="modalTitle">Periodic Spectral Index</h2>
+          <p class="modal-sub" id="modal-sub"></p>
+        </div>
+        <button id="modal-close" class="hairline-btn icon-btn" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <div class="modal-filters">
+        <div class="tier-pills" id="modal-tier-pills"></div>
+        <div class="modal-filter-right">
+          <select id="modal-band-select" aria-label="Filter by band"></select>
+          <input id="modal-search" type="text" placeholder="Filter @handle..." aria-label="Filter contributors" />
+        </div>
+      </div>
+
+      <div class="periodic-grid" id="periodic-grid"></div>
+    </div>
+  </div>
+
+  <!-- Toast feedback -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="assets/vendor/three.min.js"></script>
+  <script src="assets/data/spectral_atlas.js"></script>
+  <script src="assets/js/i18n.js"></script>
+  <script src="assets/js/audio.js"></script>
+  <script src="assets/js/bench3d.js"></script>
+  <script src="assets/js/exporter.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>
