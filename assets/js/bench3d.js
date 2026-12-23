@@ -1148,7 +1148,7 @@ window.OmniSpectralBench3D = class OmniSpectralBench3D {
     });
 
     this.memberPinEls = [];
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 14; i++) {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "member-3d-pin hidden";
@@ -1612,6 +1612,12 @@ window.OmniSpectralBench3D = class OmniSpectralBench3D {
     const col = this._bandHex(band);
     const bName = this.lang === "zh" ? band.zh : band.en;
     const t = window.OMNI_I18N[this.lang];
+    let subText = `${band.nm}nm ${bName} · ${p.commits} ${t.contributionsUnit}`;
+    if (this.isolatedBand !== null && p.bandCommits[this.isolatedBand] > 0) {
+      const isoBand = this.atlas.bands[this.isolatedBand];
+      const isoName = this.lang === "zh" ? isoBand.zh : isoBand.en;
+      subText = `${isoName}: ${p.bandCommits[this.isolatedBand]} / ${p.commits} ${t.contributionsUnit}`;
+    }
 
     this.tooltipEl.innerHTML = `
       <div class="tt-top">
@@ -1620,7 +1626,7 @@ window.OmniSpectralBench3D = class OmniSpectralBench3D {
       </div>
       <div class="tt-sub">
         <span class="tt-dot" style="background:${col}"></span>
-        <span>${band.nm}nm ${bName} · ${p.commits} ${t.contributionsUnit}</span>
+        <span>${subText}</span>
       </div>
     `;
     this.tooltipEl.classList.remove("hidden");
@@ -1946,8 +1952,15 @@ window.OmniSpectralBench3D = class OmniSpectralBench3D {
       return;
     }
 
+    const bIdx = this.isolatedBand;
     const topMembers = this.spires
-      .filter((s) => s.person.primaryBand === this.isolatedBand && s.person.login !== this.selectedLogin)
+      .filter((s) => s.person.bandTouches[bIdx] > 0 && s.person.login !== this.selectedLogin)
+      .sort(
+        (a, b) =>
+          b.person.bandCommits[bIdx] - a.person.bandCommits[bIdx] ||
+          b.person.bandTouches[bIdx] - a.person.bandTouches[bIdx] ||
+          b.person.score - a.person.score
+      )
       .slice(0, this.memberPinEls.length);
 
     this.memberPinEls.forEach((el, idx) => {
@@ -1959,20 +1972,22 @@ window.OmniSpectralBench3D = class OmniSpectralBench3D {
       const crown = s.currPos.clone();
       crown.y += s.currHeight + 0.5;
       const pt = this._projectToScreen(crown);
-      const label = `@${s.person.login}`;
-      const halfW = Math.max(42, label.length * 3.6 + 10);
+      const bCommits = s.person.bandCommits[bIdx];
+      const label = bCommits > 0 ? `@${s.person.login} · ${bCommits}c` : `@${s.person.login}`;
+      const halfW = Math.max(46, label.length * 3.5 + 10);
       if (
         !pt ||
         pt.x - halfW < 16 ||
         pt.x + halfW > safeRight ||
-        pt.y < 76 ||
-        pt.y > this.height - 92 ||
+        pt.y < safeTop + 10 ||
+        pt.y > safeBottom - 16 ||
         overlaps(pt.x - halfW - 4, pt.y - 24, pt.x + halfW + 4, pt.y + 4)
       ) {
         el.classList.add("hidden");
         return;
       }
       el.classList.remove("hidden");
+      el.classList.toggle("cross-band", s.person.primaryBand !== bIdx);
       el.dataset.login = s.person.login;
       el.textContent = label;
       el.style.transform = `translate3d(${pt.x}px, ${pt.y}px, 0) translate(-50%, -100%)`;

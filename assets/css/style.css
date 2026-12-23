@@ -206,6 +206,11 @@ button, input, select {
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
+.member-3d-pin.cross-band {
+  border-style: dashed;
+  opacity: 0.9;
+}
+
 .member-3d-pin:hover {
   background: var(--accent-bg);
   color: var(--accent-ink);
@@ -599,6 +604,73 @@ button, input, select {
 
 [data-theme="paper"] .hud-hint {
   background: rgba(250, 248, 243, 0.85);
+}
+
+.band-dossier {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 11px;
+  background: var(--glass-strong);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--ink);
+  box-shadow: var(--shadow);
+  width: fit-content;
+  max-width: min(560px, calc(100vw - 440px));
+}
+
+.band-dossier-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.band-dossier-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink);
+  letter-spacing: 0.03em;
+}
+
+.band-dossier-btn {
+  margin-left: auto;
+  background: var(--badge-bg);
+  border: 1px solid var(--line-strong);
+  color: var(--ink);
+  padding: 2px 7px;
+  font-size: 9.5px;
+  letter-spacing: 0.07em;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.band-dossier-btn:hover {
+  background: var(--accent-bg);
+  color: var(--accent-ink);
+  border-color: var(--accent-bg);
+}
+
+.band-dossier-close {
+  background: transparent;
+  border: none;
+  color: var(--ink-muted);
+  font-size: 12px;
+  padding: 1px 4px;
+  cursor: pointer;
+}
+
+.band-dossier-close:hover {
+  color: var(--ink);
+}
+
+.band-dossier-stats {
+  font-size: 10.5px;
+  color: var(--ink-muted);
+  letter-spacing: 0.02em;
+  line-height: 1.4;
 }
 
 /* ── Floating Right Specimen Drawer ──────────────────────────────────────── */
@@ -1535,6 +1607,17 @@ button, input, select {
     max-width: 100%;
     white-space: normal;
     line-height: 1.35;
+  }
+  .band-dossier {
+    max-width: 100%;
+    width: 100%;
+    padding: 6px 9px;
+  }
+  .band-dossier-title {
+    font-size: 10.5px;
+  }
+  .band-dossier-stats {
+    font-size: 9.5px;
   }
 
   /* Bottom single-row swipeable spectral band dock */

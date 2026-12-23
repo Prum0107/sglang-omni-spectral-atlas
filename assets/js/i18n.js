@@ -20,6 +20,16 @@ window.OMNI_I18N = {
     axisIntStart: "← Top Impact (Class O)",
     axisIntEnd: "New Contributors →",
     allBands: "ALL 8 BANDS",
+    btnBandRoster: "VIEW ALL ↗",
+    bandDossierStats: (b, loc) => {
+      const cross = Math.max(0, b.contributors - b.primaryCount);
+      return `${b.contributors} contributors (${b.primaryCount} primary + ${cross} cross-band) · ${b.commits.toLocaleString()} commits · ${loc} LOC · ${b.filesAlive.toLocaleString()} files`;
+    },
+    bandChipTitle: (name, b) =>
+      `${b.nm}nm ${name}: ${b.contributors} contributors (${b.primaryCount} primary) · ${b.commits.toLocaleString()} commits`,
+    modalBandSub: (b, name, loc) =>
+      `${b.nm}nm ${name} · ${b.contributors} contributors (${b.primaryCount} primary) · ${b.commits.toLocaleString()} commits · ${loc} live LOC`,
+    bandCommitTag: (n) => `${n}c`,
     cardTitle: "Elemental Specimen Card",
     backTitle: "Optical Calibration Dossier",
     btnOpenCard: "OPEN SPECIMEN ↗",
@@ -96,6 +106,16 @@ window.OMNI_I18N = {
     axisIntStart: "← 核心贡献 (O 型)",
     axisIntEnd: "新晋贡献者 →",
     allBands: "全部 8 光谱带",
+    btnBandRoster: "全部名单 ↗",
+    bandDossierStats: (b, loc) => {
+      const cross = Math.max(0, b.contributors - b.primaryCount);
+      return `${b.contributors} 位贡献者（${b.primaryCount} 主归属 + ${cross} 跨模块）· ${b.commits.toLocaleString()} 次提交 · 现存 ${loc} 行 · ${b.filesAlive.toLocaleString()} 文件`;
+    },
+    bandChipTitle: (name, b) =>
+      `${b.nm}nm ${name}：共 ${b.contributors} 位参与（${b.primaryCount} 位主归属）· ${b.commits.toLocaleString()} 次提交`,
+    modalBandSub: (b, name, loc) =>
+      `${b.nm}nm ${name} · 共 ${b.contributors} 位参与（${b.primaryCount} 位主归属）· ${b.commits.toLocaleString()} 次提交 · 现存 ${loc} 行代码`,
+    bandCommitTag: (n) => `${n} 提交`,
     cardTitle: "个人元素光谱标本卡",
     backTitle: "光学评分口径与校准档案",
     btnOpenCard: "展开标本卡 ↗",

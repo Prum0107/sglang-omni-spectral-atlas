@@ -228,8 +228,11 @@ SPEECH_MODEL_KEYWORDS = (
 )
 
 
-def classify_band(path: str) -> int:
-    if path.startswith("sglang_omni_mlx/"):
+def classify_band(path: str, subject: str = "") -> int:
+    lower = path.lower()
+    if "mlx" in lower:
+        return BAND_INDEX["mlx"]
+    if subject and "[mlx]" in subject.lower() and path.startswith((".github/", "docs/")):
         return BAND_INDEX["mlx"]
     if path.startswith("Voxt/"):
         return BAND_INDEX["voxt"]
@@ -366,15 +369,30 @@ def assign_tier(score: float) -> str:
     return "K"
 
 
-def pick_primary_band(band_touches: list[int]) -> int:
-    total = sum(band_touches)
+def name_slug(raw: str) -> str:
+    return re.sub(r"[\s_-]+", "", raw.lower())
+
+
+def pick_primary_band(
+    band_affinity: list[float],
+    band_touches: list[int],
+    codeowner_paths: list[str],
+) -> int:
+    total = sum(band_affinity)
     if total == 0:
         return BAND_INDEX["docs_misc"]
-    support = band_touches[BAND_INDEX["tests_ci"]] + band_touches[BAND_INDEX["docs_misc"]]
-    core_best = max(range(6), key=lambda i: band_touches[i])
-    if band_touches[core_best] > 0 and (support / total) < 0.65:
+    core_total = sum(band_affinity[:6])
+    for pattern in codeowner_paths:
+        clean_pat = pattern.lstrip("/")
+        if clean_pat and clean_pat != "*":
+            owner_band = classify_band(clean_pat)
+            if owner_band < 6 and core_total > 0 and (band_affinity[owner_band] / core_total) >= 0.2:
+                return owner_band
+    support = band_affinity[BAND_INDEX["tests_ci"]] + band_affinity[BAND_INDEX["docs_misc"]]
+    core_best = max(range(6), key=lambda i: (band_affinity[i], band_touches[i]))
+    if band_affinity[core_best] > 0 and (support / total) < 0.78:
         return core_best
-    return max(range(len(band_touches)), key=lambda i: band_touches[i])
+    return max(range(len(band_affinity)), key=lambda i: (band_affinity[i], band_touches[i]))
 
 
 def assign_role(band_counts: list[int], active_bands: int, commits: int, primary_band: int) -> str:
@@ -438,15 +456,29 @@ def main() -> None:
     # Build secondary email/name -> verified login lookup from commit_logins
     email_to_login: dict[str, str] = {}
     name_to_login: dict[str, str] = dict(maintainer_names)
+    slug_candidates: dict[str, set[str]] = defaultdict(set)
+    for login in leads | maintainers | set(codeowners.keys()):
+        s = name_slug(login)
+        if len(s) >= 4:
+            slug_candidates[s].add(login)
     for info in commit_logins.values():
         login = info.get("login")
         if not login or info.get("type") == "Bot":
             continue
         canonical_login[login.lower()] = login
+        s_login = name_slug(login)
+        if len(s_login) >= 4:
+            slug_candidates[s_login].add(login)
         if info.get("email"):
             email_to_login[info["email"].lower()] = login
         if info.get("name"):
             name_to_login.setdefault(info["name"].lower(), login)
+            s_name = name_slug(info["name"])
+            if len(s_name) >= 4:
+                slug_candidates[s_name].add(login)
+    slug_to_login: dict[str, str] = {
+        s: next(iter(logins)) for s, logins in slug_candidates.items() if len(logins) == 1
+    }
 
     def canon(raw_login: str) -> str:
         low = raw_login.lower()
@@ -507,6 +539,7 @@ def main() -> None:
                 extract_noreply_login(cemail)
                 or email_to_login.get(cemail)
                 or name_to_login.get(cname.lower())
+                or slug_to_login.get(name_slug(cname))
             )
             if clogin and not is_bot(clogin, cname, cemail):
                 clogin = canon(clogin)
@@ -526,7 +559,7 @@ def main() -> None:
             path = normalize_rename_path(raw_path)
             added = int(a_str) if a_str.isdigit() else 0
             deleted = int(d_str) if d_str.isdigit() else 0
-            b_idx = classify_band(path)
+            b_idx = classify_band(path, subject)
             noise = is_noise_path(path)
             file_changes.append((path, added, deleted, b_idx, noise))
 
@@ -551,6 +584,9 @@ def main() -> None:
     join_order_counter = 0
     seen_files_ever: set[str] = set()
     band_files_total: list[set[str]] = [set() for _ in BANDS]
+    band_commits_total = [0] * len(BANDS)
+    band_added_ever = [0] * len(BANDS)
+    band_deleted_ever = [0] * len(BANDS)
 
     # Daily cumulative snapshots for replay
     daily_commits: Counter[int] = Counter()
@@ -570,11 +606,17 @@ def main() -> None:
             seen_files_ever.add(path)
             if not noise:
                 band_files_total[b_idx].add(path)
+                band_added_ever[b_idx] += added
+                band_deleted_ever[b_idx] += deleted
             commit_bands[b_idx] += 1
 
         if commit_bands:
             dom_band = commit_bands.most_common(1)[0][0]
             daily_band_commits[day_idx][dom_band] += 1
+            for bi in commit_bands:
+                band_commits_total[bi] += 1
+
+        commit_band_total = sum(commit_bands.values())
 
         # Credit primary author (full stats) and co-authors (commit + band touch credit)
         all_actors = [(c["login"], True)] + [(co, False) for co in dict.fromkeys(c["coauthors"])]
@@ -595,6 +637,8 @@ def main() -> None:
                     "deleted": 0,
                     "filesTouched": set(),
                     "bandTouches": [0] * len(BANDS),
+                    "bandCommits": [0] * len(BANDS),
+                    "bandAffinity": [0.0] * len(BANDS),
                     "weeks": [0] * week_count,
                     "dirs": Counter(),
                 }
@@ -602,6 +646,10 @@ def main() -> None:
             acc["commits"] += 1
             acc["lastDate"] = max(acc["lastDate"], c["date"])
             acc["weeks"][week_idx] += 1
+
+            for bi, b_cnt in commit_bands.items():
+                acc["bandCommits"][bi] += 1
+                acc["bandAffinity"][bi] += b_cnt / commit_band_total
 
             for path, added, deleted, b_idx, noise in effective_files:
                 acc["filesTouched"].add(path)
@@ -614,6 +662,8 @@ def main() -> None:
             # If a commit had 0 numstat lines (e.g. empty merge), credit docs_misc gently
             if not effective_files:
                 acc["bandTouches"][BAND_INDEX["docs_misc"]] += 1
+                acc["bandCommits"][BAND_INDEX["docs_misc"]] += 1
+                acc["bandAffinity"][BAND_INDEX["docs_misc"]] += 1.0
 
     # Compute score anchors (P99)
     all_commits_vals = [p["commits"] for p in people_acc.values()]
@@ -636,8 +686,12 @@ def main() -> None:
         flux = acc["added"] + 0.5 * acc["deleted"]
         active_weeks = sum(1 for w in acc["weeks"] if w > 0)
         band_touches = acc["bandTouches"]
+        band_commits = acc["bandCommits"]
+        band_affinity = acc["bandAffinity"]
         active_bands = sum(1 for v in band_touches if v > 0)
-        primary_band = pick_primary_band(band_touches)
+        login_l = login.lower()
+        owner_paths = codeowners_l.get(login_l, [])
+        primary_band = pick_primary_band(band_affinity, band_touches, owner_paths)
 
         s_lum = 25.0 * min(1.0, math.log1p(commits) / math.log1p(anchors["commitsP99"]))
         s_flux = 25.0 * min(1.0, math.log1p(flux) / math.log1p(anchors["fluxP99"]))
@@ -650,7 +704,6 @@ def main() -> None:
         tier = assign_tier(total_score)
         role = assign_role(band_touches, active_bands, commits, primary_band)
 
-        login_l = login.lower()
         badges: list[str] = []
         if login_l in leads_l:
             badges.append("lead")
@@ -685,10 +738,11 @@ def main() -> None:
                 "activeWeeks": active_weeks,
                 "activeBands": active_bands,
                 "bandTouches": band_touches,
+                "bandCommits": band_commits,
                 "weeks": acc["weeks"],
                 "topDirs": [d for d, _ in acc["dirs"].most_common(4)],
                 "badges": badges,
-                "codeownerPaths": codeowners_l.get(login_l, []),
+                "codeownerPaths": owner_paths,
                 "genesisSha": acc["genesisSha"][:8],
                 "genesisMsg": acc["genesisMsg"][:120],
             }
@@ -699,20 +753,39 @@ def main() -> None:
     for idx, rec in enumerate(records, start=1):
         rec["rank"] = idx
 
+    # Compute exact total clean lines on HEAD (non-binary) per band
+    empty_tree = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+    head_numstat = git_cmd("diff", "--no-renames", "--numstat", empty_tree, "main").splitlines()
+    lines_alive_clean = 0
+    band_lines_alive = [0] * len(BANDS)
+    for line in head_numstat:
+        parts = line.split("\t")
+        if len(parts) >= 3 and parts[0].isdigit() and not is_noise_path(parts[2]):
+            loc = int(parts[0])
+            lines_alive_clean += loc
+            band_lines_alive[classify_band(parts[2])] += loc
+
     # Band aggregates
     bands_out = []
     for b in BANDS:
         i = b["idx"]
         members = [r for r in records if r["primaryBand"] == i]
-        touched_by = [r for r in records if r["bandTouches"][i] > 0]
+        touched_by = sorted(
+            [r for r in records if r["bandTouches"][i] > 0],
+            key=lambda r: (-r["bandCommits"][i], -r["bandTouches"][i], -r["score"]),
+        )
         bands_out.append(
             {
                 **b,
                 "filesAlive": band_files_alive[i],
                 "filesEver": len(band_files_total[i]),
+                "linesAlive": band_lines_alive[i],
+                "commits": band_commits_total[i],
+                "addedEver": band_added_ever[i],
+                "deletedEver": band_deleted_ever[i],
                 "primaryCount": len(members),
                 "contributors": len(touched_by),
-                "topLogins": [r["login"] for r in members[:8]],
+                "topLogins": [r["login"] for r in touched_by[:10]],
             }
         )
 
@@ -740,16 +813,6 @@ def main() -> None:
                 list(cum_b),
             ]
         )
-
-    # Compute exact total clean lines on HEAD (non-binary)
-    # Use python counting on git archive or fast git diff against empty tree
-    empty_tree = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
-    head_numstat = git_cmd("diff", "--no-renames", "--numstat", empty_tree, "main").splitlines()
-    lines_alive_clean = 0
-    for line in head_numstat:
-        parts = line.split("\t")
-        if len(parts) >= 3 and parts[0].isdigit() and not is_noise_path(parts[2]):
-            lines_alive_clean += int(parts[0])
 
     payload = {
         "meta": {

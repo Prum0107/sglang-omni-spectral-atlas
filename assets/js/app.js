@@ -63,6 +63,33 @@
     return state.theme === "paper" ? b.lightColor : b.color;
   }
 
+  function formatLoc(n) {
+    if (n >= 1000000) return `${(n / 1000000).toFixed(2)}M`;
+    if (n >= 1000) return `${Math.round(n / 1000)}K`;
+    return n.toLocaleString();
+  }
+
+  function renderBandDossier() {
+    const dossier = $("band-dossier");
+    const hint = $("hud-hint");
+    if (state.isolatedBand === null) {
+      dossier.classList.add("hidden");
+      hint.classList.remove("hidden");
+      return;
+    }
+    const b = ATLAS.bands[state.isolatedBand];
+    const t = I18N[state.lang];
+    const col = bandColor(b);
+    const name = state.lang === "zh" ? b.zh : b.en;
+    dossier.style.borderLeftColor = col;
+    $("band-dossier-swatch").style.background = col;
+    $("band-dossier-title").textContent = `${b.nm}nm ${name}`;
+    $("band-dossier-stats").textContent = t.bandDossierStats(b, formatLoc(b.linesAlive));
+    $("btn-band-roster").textContent = t.btnBandRoster;
+    dossier.classList.remove("hidden");
+    hint.classList.add("hidden");
+  }
+
   function setCardOpen(open) {
     state.cardOpen = Boolean(open);
     $("specimen-drawer").classList.toggle("collapsed", !state.cardOpen);
@@ -99,6 +126,7 @@
     $("btn-disperse").textContent = bench.replay.active ? t.btnDisperseStop : t.btnDisperse;
     syncTopbarHeight();
     renderBandDock();
+    renderBandDossier();
     renderSpecimenCard();
     if (!$("index-modal").classList.contains("hidden")) {
       renderPeriodicModal();
@@ -125,6 +153,7 @@
     state.isolatedBand = bandIdx;
     bench.setIsolatedBand(bandIdx);
     renderBandDock();
+    renderBandDossier();
     AUDIO.playBandTick(bandIdx !== null ? ATLAS.bands[bandIdx].freq : null);
   }
 
@@ -141,12 +170,14 @@
     dock.appendChild(allBtn);
 
     ATLAS.bands.forEach((b) => {
+      const name = state.lang === "zh" ? b.zh : b.en;
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = `band-chip ${state.isolatedBand === b.idx ? "active" : ""}`;
+      btn.title = t.bandChipTitle(name, b);
       btn.innerHTML = `
         <span class="band-swatch" style="background:${bandColor(b)}"></span>
-        <span>${b.nm}nm ${state.lang === "zh" ? b.zh : b.en}</span>
+        <span>${b.nm}nm ${name}</span>
         <span class="band-chip-count">${b.primaryCount}</span>
       `;
       btn.addEventListener("click", () => {
@@ -220,6 +251,7 @@
     const d0Ms = new Date(ATLAS.meta.d0 + "T00:00:00Z").getTime();
 
     container.innerHTML = "";
+    container.style.gridTemplateColumns = `repeat(${ATLAS.meta.weekCount}, minmax(0, 1fr))`;
     $("week-hover-info").textContent = `${person.activeWeeks} / ${ATLAS.meta.weekCount} ${t.weeksUnit}`;
 
     person.weeks.forEach((cnt, wi) => {
@@ -496,17 +528,44 @@
     bench.flyToOverview(false);
   });
 
+  $("btn-band-clear").addEventListener("click", () => setIsolatedBand(null));
+  $("btn-band-roster").addEventListener("click", () => {
+    if (state.isolatedBand === null) return;
+    AUDIO.playUiClick("open");
+    state.modalBand = String(state.isolatedBand);
+    state.modalTier = "ALL";
+    state.modalQuery = "";
+    $("modal-search").value = "";
+    modal.classList.remove("hidden");
+    renderPeriodicModal();
+  });
+
   // ── Periodic Index Modal ─────────────────────────────────────────────────
   const modal = $("index-modal");
 
   function renderPeriodicModal() {
     const t = I18N[state.lang];
-    $("modal-sub").textContent = t.modalSub(ATLAS.meta.contributors, ATLAS.meta.commits);
+    const activeBandIdx = state.modalBand === "ALL" ? null : Number(state.modalBand);
+    const activeBand = activeBandIdx !== null ? ATLAS.bands[activeBandIdx] : null;
+    if (activeBand) {
+      const bName = state.lang === "zh" ? activeBand.zh : activeBand.en;
+      $("modal-sub").textContent = t.modalBandSub(activeBand, bName, formatLoc(activeBand.linesAlive));
+    } else {
+      $("modal-sub").textContent = t.modalSub(ATLAS.meta.contributors, ATLAS.meta.commits);
+    }
+
+    const bandPool =
+      activeBandIdx === null
+        ? ATLAS.people
+        : ATLAS.people.filter((p) => p.bandTouches[activeBandIdx] > 0);
 
     const pillsEl = $("modal-tier-pills");
     pillsEl.innerHTML = "";
-    const tierOptions = [{ id: "ALL", label: `${t.allTiers} (${ATLAS.meta.contributors})` }].concat(
-      ATLAS.tiers.map((ti) => ({ id: ti.id, label: `${t.classPrefix} ${ti.id} (${ti.count})` }))
+    const tierOptions = [{ id: "ALL", label: `${t.allTiers} (${bandPool.length})` }].concat(
+      ATLAS.tiers.map((ti) => ({
+        id: ti.id,
+        label: `${t.classPrefix} ${ti.id} (${bandPool.filter((p) => p.tier === ti.id).length})`,
+      }))
     );
     tierOptions.forEach((opt) => {
       const btn = document.createElement("button");
@@ -525,30 +584,41 @@
     ATLAS.bands.forEach((b) => {
       const opt = document.createElement("option");
       opt.value = String(b.idx);
-      opt.textContent = `${b.nm}nm ${state.lang === "zh" ? b.zh : b.en}`;
+      opt.textContent = `${b.nm}nm ${state.lang === "zh" ? b.zh : b.en} (${b.contributors})`;
       if (state.modalBand === String(b.idx)) opt.selected = true;
       bandSelect.appendChild(opt);
     });
 
     const q = state.modalQuery.trim().toLowerCase().replace(/^@/, "");
-    const filtered = ATLAS.people.filter((p) => {
+    const filtered = bandPool.filter((p) => {
       if (state.modalTier !== "ALL" && p.tier !== state.modalTier) return false;
-      if (state.modalBand !== "ALL" && p.primaryBand !== Number(state.modalBand)) return false;
       if (q && !p.login.toLowerCase().includes(q) && p.symbol.toLowerCase() !== q) return false;
       return true;
     });
+    if (activeBandIdx !== null) {
+      filtered.sort(
+        (a, b) =>
+          b.bandCommits[activeBandIdx] - a.bandCommits[activeBandIdx] ||
+          b.bandTouches[activeBandIdx] - a.bandTouches[activeBandIdx] ||
+          b.score - a.score
+      );
+    }
 
     const grid = $("periodic-grid");
     grid.innerHTML = "";
     filtered.forEach((p) => {
-      const b = ATLAS.bands[p.primaryBand];
+      const b = activeBand || ATLAS.bands[p.primaryBand];
       const cell = document.createElement("button");
       cell.type = "button";
       cell.className = `el-cell ${p.login === state.selectedLogin ? "selected" : ""}`;
+      const rightTop =
+        activeBandIdx !== null
+          ? `${p.tier} · ${t.bandCommitTag(p.bandCommits[activeBandIdx])}`
+          : p.tier;
       cell.innerHTML = `
         <div class="el-cell-top">
           <span>#${String(p.rank).padStart(3, "0")}</span>
-          <span>${p.tier}</span>
+          <span>${rightTop}</span>
         </div>
         <div class="el-cell-mid">
           <span class="el-cell-sym">${p.symbol}</span>
@@ -568,6 +638,7 @@
 
   $("btn-index").addEventListener("click", () => {
     AUDIO.playUiClick("open");
+    state.modalBand = state.isolatedBand === null ? "ALL" : String(state.isolatedBand);
     modal.classList.remove("hidden");
     renderPeriodicModal();
   });
@@ -671,6 +742,7 @@
     document.documentElement.setAttribute("data-theme", state.theme);
     bench.setTheme(state.theme);
     renderBandDock();
+    renderBandDossier();
     renderSpecimenCard();
     if (!modal.classList.contains("hidden")) renderPeriodicModal();
   });
